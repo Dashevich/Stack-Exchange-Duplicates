@@ -1,0 +1,22 @@
+services:
+  triton:
+    build:
+      context: docker
+    image: simsearch-triton:26.11
+    command: >
+      tritonserver
+      --model-repository=/models
+      --model-control-mode=none
+      --strict-readiness=true
+      --log-verbose=0
+    environment:
+      # Файл индекса относительно ./artifacts. Прототип: INDEX_FILE=proto/faiss.index
+      - INDEX_FILE=${INDEX_FILE:-faiss.index}
+    ports:
+      - "8000:8000"   # HTTP
+      - "8001:8001"   # gRPC
+      - "8002:8002"   # metrics
+    volumes:
+      - ./model_repository:/models:ro
+      - ./artifacts:/artifacts:ro
+    shm_size: "256m"

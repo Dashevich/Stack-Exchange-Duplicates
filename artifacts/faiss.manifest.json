@@ -1,0 +1,25 @@
+{
+  "n_vectors": 100000,
+  "dim": 384,
+  "n_unique_ids": 100000,
+  "metric": "cosine (L2-нормированные векторы + inner product, faiss.IndexFlatIP)",
+  "index_type": "IndexIDMap2(IndexFlatIP)",
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "preprocessing": "Unicode NFC, схлопывание пробелов, strip; токенизатор модели (lowercase, max_seq_length=256); mean pooling; L2-нормировка",
+  "index_file": "faiss.index",
+  "index_bytes": 154400090,
+  "index_sha256": "c9553c984cccdd9c57f22cc572219e20f5f042c02815a5a15b819ec8cfafef07",
+  "catalog_file": "catalog.parquet",
+  "catalog_sha256": "4a36c12df06442eb52b4ca6ab54e36fd58e3fa191c5d45567e7b0cb89ee753e7",
+  "build_seconds": 129.6,
+  "build_peak_rss_mib": 1066,
+  "versions": {
+    "python": "3.12.16",
+    "faiss": "1.16.1",
+    "numpy": "2.5.5",
+    "torch": "2.15.0+cpu",
+    "transformers": "5.27.0",
+    "sentence_transformers": "6.3.0"
+  }
+}

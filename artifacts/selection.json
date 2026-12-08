@@ -1,0 +1,10 @@
+{
+  "dataset": "sentence-transformers/stackexchange-duplicates",
+  "dataset_revision": "1c9657aec12d9e101667bb9593efcc623c4a68ff",
+  "dataset_file": "title-title-pair/train-00000-of-00001.parquet",
+  "n_pairs_in_file": 304525,
+  "n_unique_titles": 452454,
+  "catalog_size": 100000,
+  "n_eval_queries": 500,
+  "catalog_sha256": "a0425b7093cc63a29440e9a862145a65f0684d4f60d50e21fe49e2db25764053"
+}

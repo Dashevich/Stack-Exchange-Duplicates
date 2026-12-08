@@ -1,0 +1,96 @@
+{
+  "rule": "sha256(str(id)) по возрастанию; берём объекты, где FAISS даёт сам объект первым и cos(self) - cos(2-й сосед) >= 0.02",
+  "catalog_stats": {
+    "n": 100000,
+    "self_first": 100000,
+    "twins_cos_ge_0_9999": 0,
+    "gap_lt_min_gap": 323,
+    "twin_examples": []
+  },
+  "items": [
+    {
+      "id": 88484,
+      "text": "Can the Sickening Radiance spell pass through a Wall of Force?",
+      "cos_self": 1.0,
+      "cos_second": 0.738578,
+      "second_id": 31778
+    },
+    {
+      "id": 91415,
+      "text": "Minecraft 1.7.9 won't launch",
+      "cos_self": 1.0,
+      "cos_second": 0.866111,
+      "second_id": 18771
+    },
+    {
+      "id": 96635,
+      "text": "Is momentum a source of Gravity in General Relativity?",
+      "cos_self": 1.0,
+      "cos_second": 0.850588,
+      "second_id": 92000
+    },
+    {
+      "id": 21244,
+      "text": "GRUB booting only Ubuntu but not Windows 8",
+      "cos_self": 1.0,
+      "cos_second": 0.866746,
+      "second_id": 988
+    },
+    {
+      "id": 20069,
+      "text": "Form factor and Guinier regime",
+      "cos_self": 1.0,
+      "cos_second": 0.424391,
+      "second_id": 33065
+    },
+    {
+      "id": 90947,
+      "text": "What make us fall when we move on ice?",
+      "cos_self": 1.0,
+      "cos_second": 0.583344,
+      "second_id": 19994
+    },
+    {
+      "id": 1039,
+      "text": "For any prime number $p$, let $A_p$ be the set of integers $d\\in \\{1,2,\\dots, 999\\}$ s. Then what is the cardinality of $A_p$?",
+      "cos_self": 1.0,
+      "cos_second": 0.627557,
+      "second_id": 35107
+    },
+    {
+      "id": 3633,
+      "text": "how to correctly compile java files with javac?",
+      "cos_self": 1.0,
+      "cos_second": 0.723513,
+      "second_id": 31104
+    },
+    {
+      "id": 41697,
+      "text": "Copying nested lists in Python",
+      "cos_self": 1.0,
+      "cos_second": 0.790241,
+      "second_id": 40937
+    },
+    {
+      "id": 64478,
+      "text": "Neutral non offensive alternative to \"slanting eyes\"",
+      "cos_self": 1.0,
+      "cos_second": 0.527502,
+      "second_id": 17916
+    },
+    {
+      "id": 53278,
+      "text": "Different proofs that $\\lim_{n\\to\\infty}\\sin n$ does not exist",
+      "cos_self": 1.0,
+      "cos_second": 0.750404,
+      "second_id": 10858
+    },
+    {
+      "id": 51623,
+      "text": "How to allow snap applications to access /tmp folder?",
+      "cos_self": 1.0,
+      "cos_second": 0.788325,
+      "second_id": 17052
+    }
+  ]
+}

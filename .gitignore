@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# большие артефакты собираются скриптами (см. README); манифесты с контрольными суммами коммитятся
+artifacts/*
+!artifacts/selection.json
+!artifacts/faiss.manifest.json

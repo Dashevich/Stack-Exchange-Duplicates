@@ -1,0 +1,36 @@
+name: "neighbors"
+backend: "python"
+max_batch_size: 0
+
+# Одиночный запрос: вектор all-MiniLM-L6-v2 (D = 384), уже L2-нормированный клиентом.
+input [
+  {
+    name: "EMBEDDING"
+    data_type: TYPE_FP32
+    dims: [ 384 ]
+  }
+]
+
+# Пять ID каталога в порядке убывания косинусной близости; первый — ближайший.
+output [
+  {
+    name: "NEIGHBOR_IDS"
+    data_type: TYPE_INT64
+    dims: [ 5 ]
+  }
+]
+
+# Индекс читается один раз в initialize() из каталога index_dir.
+# Имя файла — переменная окружения INDEX_FILE (по умолчанию faiss.index;
+# для прототипа на 1 000 объектах: INDEX_FILE=proto/faiss.index).
+parameters: {
+  key: "index_dir"
+  value: { string_value: "/artifacts" }
+}
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_CPU
+  }
+]
