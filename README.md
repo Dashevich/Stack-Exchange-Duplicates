@@ -12,6 +12,11 @@
              catalog.parquet ◄── NEIGHBOR_IDS INT64[5] ◄─────────────┘
 ```
 
+## Презентация
+
+Слайды защиты: [`docs/presentation.html`](docs/presentation.html) (открыть в браузере)
+и Marp-исходник [`docs/presentation.md`](docs/presentation.md).
+
 ## Состав репозитория
 
 | Путь | Что это |
@@ -21,19 +26,23 @@
 | `scripts/prepare_data.py` | детерминированный отбор 100 000 заголовков и присвоение ID, отбор запросов для проверки 2 |
 | `scripts/build_index.py` | эмбеддинги партиями + FAISS-индекс + манифест с контрольными суммами |
 | `scripts/select_self_test.py` | отбор объектов для проверки 1 и анализ дублей |
-| `scripts/verify_artifacts.py` | сверка sha256 каталога и индекса с закоммиченным манифестом |
+| `scripts/verify_artifacts.py` | сверка file-sha256 и content-digest каталога с манифестами |
+| `scripts/download_artifacts.py` / `pack_artifacts.py` | скачать готовый tar.gz или упаковать индекс для Release |
 | `model_repository/neighbors/` | единственная модель Triton: `config.pbtxt` + `1/model.py` (Python backend) |
 | `docker/Dockerfile`, `docker-compose.yml` | образ `tritonserver:26.11-py3` + `faiss-cpu` |
+| `Makefile` | обёртка: `make data index verify up test evaluate` или `make offline` |
 | `simsearch/client.py` | клиент (CLI): текст → вектор → Triton → ID → тексты |
-| `tests/test_search.py` | pytest: обе проверки, контракт, неверная размерность, сверка с локальным FAISS |
+| `tests/test_search.py` | pytest + Triton: обе проверки, контракт, wrong-dim, сверка с локальным FAISS |
+| `tests/test_offline.py` | pytest без Docker: схема данных, манифесты, preprocess |
 | `scripts/evaluate.py` | отчёт `reports/eval_report.md` по обеим проверкам |
-| `data/eval_queries.jsonl` | 500 запросов с заранее записанными ожидаемыми ID (закоммичены до запуска поиска) |
+| `data/eval_queries.jsonl` | 500 запросов с заранее записанными ожидаемыми ID и `reason` |
+| `data/eval_reason_overrides.json` | индивидуальные пояснения к ожидаемым ID (первые 20 запросов) |
 | `data/self_test_ids.json` | 12 объектов для проверки 1 и статистика дублей |
 | `artifacts/selection.json`, `artifacts/faiss.manifest.json` | параметры отбора, размеры, sha256 артефактов |
 
 Большие артефакты (`artifacts/catalog.parquet` 8 МБ, `artifacts/faiss.index` 147 МиБ) в git не
-лежат: они воспроизводимо собираются скриптами за ~3 минуты на CPU, и результат сверяется по
-sha256 из `artifacts/faiss.manifest.json`.
+лежат: их можно **собрать** (~3 мин на CPU) или **скачать** готовый tar.gz (см. ниже). Контрольные
+суммы — в `artifacts/faiss.manifest.json` и `artifacts/selection.json`.
 
 ## Данные
 
@@ -49,8 +58,10 @@ sha256 из `artifacts/faiss.manifest.json`.
      откладываются для проверки 2: `title2` — запрос (**в каталог не попадает**), `title1` — обязательно в каталоге;
   4. остальные ключи (кроме запросов) сортируются по `sha256(ключ)`, каталог дополняется до 100 000;
   5. **ID = позиция в каталоге, отсортированном по `sha256(ключ)`**: 0…99 999.
-* Повторный запуск даёт тот же каталог: `catalog_sha256` (по строкам `id\ttext`) =
-  `a0425b70…64053` в `artifacts/selection.json`, sha256 файла — в `artifacts/faiss.manifest.json`.
+* Повторный запуск даёт тот же каталог. Две разные контрольные суммы (не путать):
+  * `selection.json.catalog_content_sha256` (= `catalog_sha256`) — digest строк `id\ttext`:
+    `a0425b70…64053`;
+  * `faiss.manifest.json.catalog_sha256` — sha256 файла `catalog.parquet`.
 
 ## Модель, предобработка, мера близости
 
@@ -68,25 +79,30 @@ sha256 из `artifacts/faiss.manifest.json`.
 ## Запуск
 
 Требуется: Python 3.12, Docker (Linux-контейнеры), ~35 ГБ свободного места (образ Triton ≈ 27 ГБ).
-GPU не нужен. Команды ниже — для PowerShell; в bash отличается только активация venv
-(`source .venv/bin/activate`).
+GPU не нужен. Ниже — bash; блок PowerShell — сразу после него. Либо одной командой: `make all`
+(после установки зависимостей). Офлайн без Docker: `make offline` / `pytest -v tests/test_offline.py`.
 
-```powershell
+### bash
+
+```bash
 # 1. Окружение (версии зафиксированы в requirements.txt)
 python -m venv .venv            # или: uv venv -p 3.12 .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Данные: 100 000 заголовков с постоянными ID + 500 отложенных запросов
+# 2–3. Данные и индекс — либо сборка, либо скачивание готового архива
 python scripts/prepare_data.py
-
-# 3. Эмбеддинги и FAISS-индекс (≈2,5 мин на CPU). Для прототипа: --limit 1000 --out artifacts/proto/faiss.index
 python scripts/build_index.py
-python scripts/verify_artifacts.py      # sha256 совпадает с закоммиченным манифестом
+# альтернатива шагам 2–3, если выложен Release:
+#   export SIMSEARCH_ARTIFACTS_URL='https://…/simsearch-artifacts.tar.gz'
+#   python scripts/download_artifacts.py
+python scripts/verify_artifacts.py      # file-sha256 + content-digest каталога
 
 # 4. Triton (образ собирается один раз: nvcr.io/nvidia/tritonserver:26.11-py3 + faiss-cpu)
 docker compose up -d --build
-docker compose logs triton | Select-String "neighbors"   # ... loaded FAISS index ... ntotal=100000 ... READY
+# если 26.11 не тянется (сеть/место): уже скачанный 25.08 —
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+docker compose logs triton | grep -E "neighbors|READY"   # ntotal=100000 … READY
 
 # 5. Тесты и отчёт по обеим проверкам
 python -m pytest -v
@@ -98,7 +114,45 @@ python -m simsearch.client --id 417 --raw
 python -m simsearch.client --bad-dim
 ```
 
-`data/self_test_ids.json` закоммичен; пересобрать его можно командой `python scripts/select_self_test.py`.
+### PowerShell
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+python scripts/prepare_data.py
+python scripts/build_index.py
+python scripts/verify_artifacts.py
+
+docker compose up -d --build
+docker compose logs triton | Select-String "neighbors"
+
+python -m pytest -v
+python scripts/evaluate.py
+python -m simsearch.client "How do I undo the last git commit?"
+```
+
+### Готовый индекс (опционально)
+
+Чтобы не ждать кодирование 100 000 текстов у проверяющего:
+
+```bash
+python scripts/pack_artifacts.py   # → artifacts/simsearch-artifacts.tar.gz (~150 МБ)
+# выложите архив в GitHub Release / HF и пропишите URL:
+#   export SIMSEARCH_ARTIFACTS_URL='…'
+#   # или ARTIFACTS_ARCHIVE_URL в simsearch/config.py
+python scripts/download_artifacts.py
+```
+
+`verify_artifacts.py` сверяет sha256 файлов с `faiss.manifest.json` и content-digest каталога
+с `selection.json`. **Content-digest каталога** (`selection.json`) должен совпадать всегда.
+**File-sha256 индекса** может отличаться на другой CPU/OS при тех же соседях (эмбеддинги
+FP32): после пересборки обновите `faiss.manifest.json` или используйте
+`python scripts/verify_artifacts.py --allow-index-mismatch` и обязательно прогоните
+`test_triton_matches_local_faiss` / проверку 1.
+
+`data/self_test_ids.json` закоммичен; пересобрать: `python scripts/select_self_test.py`.
 
 Перезапуск сервера (`docker compose restart triton`) читает готовый `artifacts/faiss.index`
 (загрузка ≈1 с), эмбеддинги не пересчитываются: в образе нет ни модели, ни torch.
@@ -130,8 +184,9 @@ python -m simsearch.client --bad-dim
 
 Репозиторий склонирован в пустую папку, создан новый venv (`uv venv -p 3.12 --seed`,
 `pip install -r requirements.txt`), затем выполнены команды шагов 2–5 без правок путей:
-`catalog_sha256` и **sha256 индекса совпали побайтно** с закоммиченными
-(`c9553c98…cfafef07`), Triton загрузил индекс (`ntotal=100000`), `pytest`: **18 passed**.
+content-digest каталога и **sha256 индекса совпали побайтно** с закоммиченными
+(`c9553c98…cfafef07`), Triton загрузил индекс (`ntotal=100000`), полный `pytest` прошёл
+(офлайн-тесты + проверки против Triton).
 
 ## Сервис Triton
 
@@ -215,19 +270,25 @@ NEIGHBOR_IDS: [51833, 73314, 34484, 51619, 97300]
 ### Проверка 2: новые запросы, Hit@5
 
 Запросы — вторые половины 500 отложенных пар дубликатов; **в индексе их нет** (не только
-дословно, но и с точностью до регистра/пунктуации). Ожидаемые ID записаны в
-`data/eval_queries.jsonl` скриптом `prepare_data.py` **до построения индекса и запуска поиска**:
+дословно, но и с точностью до регистра/пунктуации). Ожидаемые ID и поле `reason` записаны в
+`data/eval_queries.jsonl` скриптом `prepare_data.py` **до построения индекса и запуска поиска**
+(индивидуальные формулировки для первых 20 — в `data/eval_reason_overrides.json`):
 это все вопросы каталога, которые сообщество Stack Exchange пометило как дубликат запроса,
 т. е. вопрос о той же проблеме (обязательно — парный `title1`; у популярных «канонических»
 вопросов дубликатов в каталоге несколько, и подходит любой).
 
+**Основная метрика** — Hit@5 на запросах с **одним** ожидаемым ID (иначе метрика завышена:
+у части канонических вопросов в каталоге сотни помеченных дубликатов, максимум 1455).
+
 | Выборка | Hit@5 |
 |---|---|
+| 291 запрос с единственным ожидаемым ID | **0,588** ← основная |
 | Первые 10 запросов | **0,80** (8 / 10) |
-| Все 500 запросов | **0,660** |
-| 291 запрос с единственным ожидаемым ID | 0,588 |
+| Все 500 запросов | **0,660** (верхняя оценка) |
 
 Позиция первого верного ответа среди 500: 1-я — 224, 2-я — 42, 3-я — 29, 4-я — 20, 5-я — 15, нет в топ-5 — 170.
+
+pytest дополнительно проверяет регресс: Hit@5 first10 ≥ 0,5 и single-expected ≥ 0,4.
 
 | # | Запрос | Ожидаемые ID (почему) | Ответ Triton | Hit |
 |---|---|---|---|---|

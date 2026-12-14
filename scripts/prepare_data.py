@@ -1,6 +1,6 @@
 """Шаг 1. Детерминированный отбор 100 000 уникальных заголовков и присвоение постоянных ID.
 
-Правило отбора (записано также в README и в artifacts/manifest.json):
+Правило отбора (записано также в README, artifacts/selection.json и faiss.manifest.json):
   1. Берём файл title-title-pair зафиксированной ревизии датасета.
   2. Каждый заголовок проходит preprocess() (NFC + схлопывание пробелов).
   3. Ключ дедупликации: casefold, все не-буквенно-цифровые символы -> пробел.
@@ -14,12 +14,15 @@
      дополняется до 100 000 объектов.
   6. ID = позиция в каталоге, отсортированном по sha256(ключ): 0..99 999.
 Ни случайных чисел, ни зависимости от порядка строк в файле нет.
+
+После записи eval_queries.jsonl поверх накладываются пояснения из
+data/eval_reason_overrides.json (если файл есть) — чтобы у первых запросов
+были индивидуальные «почему этот ID», как требует проверка 2.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -29,13 +32,7 @@ from huggingface_hub import hf_hub_download
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from simsearch import config  # noqa: E402
-from simsearch.encoder import preprocess  # noqa: E402
-
-_NON_ALNUM = re.compile(r"[\W_]+", re.UNICODE)
-
-
-def dedup_key(text: str) -> str:
-    return _NON_ALNUM.sub(" ", text.casefold()).strip()
+from simsearch.encoder import dedup_key, preprocess  # noqa: E402
 
 
 def h(s: str) -> str:
@@ -102,6 +99,11 @@ def main() -> None:
 
     # --- запросы для проверки 2 ---------------------------------------------
     config.DATA_DIR.mkdir(exist_ok=True)
+    overrides_path = config.DATA_DIR / "eval_reason_overrides.json"
+    overrides: dict[str, str] = {}
+    if overrides_path.exists():
+        overrides = json.loads(overrides_path.read_text(encoding="utf-8"))
+
     with open(config.EVAL_QUERIES_PATH, "w", encoding="utf-8") as f:
         for q, t in eval_pairs:
             assert q not in key2id  # запроса нет в индексе
@@ -109,20 +111,31 @@ def main() -> None:
             # пометил как дубликат запроса (минимум — обязательная цель t).
             exp = sorted({key2id[n] for n in neighbors[q] if n in key2id})
             assert key2id[t] in exp
+            query_text = display[q]
+            primary = display[t]
+            primary_id = key2id[t]
+            if query_text in overrides:
+                reason = overrides[query_text]
+            else:
+                reason = (
+                    f"Дубликат по разметке Stack Exchange: ожидаемый «{primary}» "
+                    f"(ID {primary_id}) помечен сообществом как дубликат запроса; "
+                    f"в каталоге таких целей {len(exp)}."
+                )
             f.write(
                 json.dumps(
                     {
-                        "query": display[q],
+                        "query": query_text,
                         "expected_ids": exp,
                         "expected_texts": [display[catalog_keys[i]] for i in exp],
-                        "reason": "Пара помечена модераторами Stack Exchange как дубликат: "
-                        "запрос и ожидаемый вопрос спрашивают об одном и том же.",
+                        "reason": reason,
                     },
                     ensure_ascii=False,
                 )
                 + "\n"
             )
 
+    # content-digest строк id\ttext (не путать с file-sha256 parquet в манифесте)
     digest = h("\n".join(f"{i}\t{t}" for i, t in zip(catalog["id"], catalog["text"])))
     sel = {
         "dataset": config.DATASET_REPO,
@@ -132,9 +145,10 @@ def main() -> None:
         "n_unique_titles": len(display),
         "catalog_size": len(catalog),
         "n_eval_queries": len(eval_pairs),
-        "catalog_sha256": digest,
+        "catalog_content_sha256": digest,
+        "catalog_sha256": digest,  # alias для совместимости со старыми ссылками
     }
-    (config.ARTIFACTS_DIR / "selection.json").write_text(json.dumps(sel, indent=2), encoding="utf-8")
+    config.SELECTION_PATH.write_text(json.dumps(sel, indent=2), encoding="utf-8")
     print(json.dumps(sel, indent=2, ensure_ascii=False))
     print(f"Каталог: {config.CATALOG_PATH}\nЗапросы: {config.EVAL_QUERIES_PATH}")
 

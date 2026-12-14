@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Поиск похожих вопросов Stack Exchange — FAISS + Triton</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" />
+  <style>
+    :root {
+      --accent: #0f6e56;
+      --ink: #1a2332;
+      --muted: #5a6577;
+      --soft: #e8f3ef;
+    }
+    .reveal { font-family: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+    .reveal h1, .reveal h2, .reveal h3 { color: var(--ink); text-transform: none; font-weight: 700; }
+    .reveal h1 { font-size: 1.85em; }
+    .reveal h2 { font-size: 1.45em; }
+    .reveal .subtitle { color: var(--muted); font-size: 0.85em; margin-top: 0.4em; }
+    .reveal .accent { color: var(--accent); }
+    .reveal ul { margin-left: 0.2em; }
+    .reveal li { margin: 0.35em 0; }
+    .reveal code, .reveal .mono { font-family: ui-monospace, "Cascadia Code", Menlo, monospace; }
+    .reveal table { font-size: 0.72em; border-collapse: collapse; margin: 0.6em auto; }
+    .reveal th, .reveal td { border-bottom: 1px solid #d7dde6; padding: 0.35em 0.7em; text-align: left; }
+    .reveal th { color: var(--accent); }
+    .reveal .pill {
+      display: inline-block; background: var(--soft); color: var(--accent);
+      padding: 0.15em 0.55em; border-radius: 999px; font-size: 0.75em; font-weight: 600;
+    }
+    .reveal .arch {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 0.4em; align-items: center; font-size: 0.62em; margin-top: 1em;
+    }
+    .reveal .box {
+      background: var(--soft); border: 1px solid #c5e0d6; border-radius: 10px;
+      padding: 0.7em 0.55em; text-align: center; min-height: 4.2em;
+    }
+    .reveal .arrow { font-size: 1.4em; color: var(--accent); }
+    .reveal .metric {
+      display: inline-block; min-width: 7.5em; margin: 0.35em;
+      background: #f7faf9; border: 1px solid #d5e6df; border-radius: 12px; padding: 0.55em 0.7em;
+    }
+    .reveal .metric b { display: block; font-size: 1.35em; color: var(--accent); }
+    .reveal .metric span { font-size: 0.55em; color: var(--muted); }
+    .reveal .small { font-size: 0.7em; color: var(--muted); }
+    .reveal .left { text-align: left; }
+    .reveal section .foot { position: absolute; bottom: 18px; left: 40px; right: 40px;
+      font-size: 0.42em; color: var(--muted); text-align: left; }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <section>
+        <p class="pill">MLOps · итоговый проект</p>
+        <h1>Поиск похожих вопросов<br><span class="accent">Stack Exchange</span></h1>
+        <p class="subtitle">Эмбеддинги Hugging Face · FAISS · NVIDIA Triton</p>
+        <p class="small">Каталог 100 000 заголовков · exact search на CPU</p>
+      </section>
+
+      <section>
+        <h2>Задача</h2>
+        <div class="left">
+          <ul>
+            <li><b>Кто:</b> автор вопроса / модератор дубликатов</li>
+            <li><b>Запрос:</b> формулировка вопроса</li>
+            <li><b>Ответ:</b> 5 ближайших заголовков из каталога</li>
+            <li><b>ID:</b> один уникальный заголовок после дедупликации</li>
+          </ul>
+        </div>
+        <p class="subtitle">Тема: Stack Exchange Duplicates (sentence-transformers)</p>
+      </section>
+
+      <section>
+        <h2>Архитектура сервиса</h2>
+        <div class="arch">
+          <div class="box"><b>Клиент</b><br>текст → all-MiniLM-L6-v2<br><span class="mono">FP32[384]</span></div>
+          <div class="arrow">→</div>
+          <div class="box"><b>Triton</b><br>Python backend<br>модель <span class="mono">neighbors</span></div>
+          <div class="arrow">→</div>
+          <div class="box"><b>FAISS</b><br>IndexFlatIP<br>100 000 × 384</div>
+        </div>
+        <p class="small" style="margin-top:1em">Эмбеддинг считается на клиенте. Сервер хранит только индекс и возвращает <span class="mono">NEIGHBOR_IDS INT64[5]</span>.</p>
+      </section>
+
+      <section>
+        <h2>Данные и модель</h2>
+        <table>
+          <tr><th>Компонент</th><th>Значение</th></tr>
+          <tr><td>Датасет</td><td><span class="mono">stackexchange-duplicates</span> @ <span class="mono">1c9657ae</span></td></tr>
+          <tr><td>Каталог</td><td>100 000 заголовков, детерминированный отбор</td></tr>
+          <tr><td>Модель</td><td><span class="mono">all-MiniLM-L6-v2</span> @ <span class="mono">1110a243</span></td></tr>
+          <tr><td>Предобработка</td><td>NFC + пробелы; mean pooling; L2</td></tr>
+          <tr><td>Мера близости</td><td>косинус = inner product после L2</td></tr>
+        </table>
+        <p class="small">Повторный запуск даёт те же ID: content-digest каталога зафиксирован в <span class="mono">selection.json</span>.</p>
+      </section>
+
+      <section>
+        <h2>Контракт Triton</h2>
+        <div class="left">
+          <ul>
+            <li>Одна модель: <span class="mono">neighbors</span>, Python backend</li>
+            <li>Индекс загружается один раз в <span class="mono">initialize()</span></li>
+            <li>Вход: <span class="mono">EMBEDDING FP32[384]</span></li>
+            <li>Выход: <span class="mono">NEIGHBOR_IDS INT64[5]</span> (ближайший первым)</li>
+            <li>Неверная размерность → HTTP 400, следующий запрос OK</li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>Проверки поиска</h2>
+        <div>
+          <div class="metric"><b>12/12</b><span>известный объект<br>находит себя первым</span></div>
+          <div class="metric"><b>0.80</b><span>Hit@5 · первые 10<br>новых запросов</span></div>
+          <div class="metric"><b>0.588</b><span>Hit@5 · 291 запрос<br>с одним ожидаемым ID</span></div>
+          <div class="metric"><b>0.660</b><span>Hit@5 · все 500<br>(верхняя оценка)</span></div>
+        </div>
+        <p class="small" style="margin-top:1em">Ожидаемые ID записаны до поиска (разметка дубликатов SE). Основная метрика — single-expected.</p>
+      </section>
+
+      <section>
+        <h2>Пример ответа</h2>
+        <p class="left small"><b>Запрос:</b> How to share Mac audio over Skype with the microphone?</p>
+        <table>
+          <tr><th>#</th><th>ID</th><th>Текст</th></tr>
+          <tr><td>1</td><td>45808</td><td>Skype with both system and microphone audio in El Capitan ✓</td></tr>
+          <tr><td>2</td><td>44777</td><td>skype has a problem with audio playback</td></tr>
+          <tr><td>3</td><td>81489</td><td>Send audio over input stream like if I'm speaking…</td></tr>
+          <tr><td>4</td><td>10833</td><td>Howto record audio output on my Mac?</td></tr>
+          <tr><td>5</td><td>74866</td><td>AirPods: Extremely poor mic quality on Mac</td></tr>
+        </table>
+      </section>
+
+      <section>
+        <h2>Воспроизводимость</h2>
+        <div class="left">
+          <ul>
+            <li>Pinned версии: датасет, модель, Triton, зависимости</li>
+            <li><span class="mono">make all</span> / bash + PowerShell в README</li>
+            <li>Офлайн-тесты без Docker + полный pytest против Triton</li>
+            <li>sha256 каталога/индекса, pack/download артефактов</li>
+            <li>Fallback: Triton 25.08, если 26.11 недоступен</li>
+          </ul>
+        </div>
+        <p class="subtitle">Локальная проверка: <b>25 passed</b>, метрики совпали с отчётом</p>
+      </section>
+
+      <section>
+        <h2>Ресурсы</h2>
+        <table>
+          <tr><th>Что</th><th>Значение</th></tr>
+          <tr><td>Сборка индекса 100k</td><td>~3–10 мин CPU, пик ~1.1–1.2 ГиБ</td></tr>
+          <tr><td>Размер индекса</td><td>~147 МиБ</td></tr>
+          <tr><td>Triton + индекс</td><td>~200 МиБ RAM, загрузка &lt;1 с</td></tr>
+          <tr><td>Образ Triton</td><td>~13–27 ГиБ (версия)</td></tr>
+        </table>
+      </section>
+
+      <section>
+        <h2>Итог по критериям</h2>
+        <table>
+          <tr><th>Критерий</th><th>1 балл</th><th>+1 балл</th></tr>
+          <tr><td>Данные и эмбеддинги</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Индекс FAISS</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Сервис Triton</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Проверки поиска</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Воспроизводимость</td><td>✓</td><td>✓</td></tr>
+        </table>
+        <p class="subtitle">Цель: <span class="accent"><b>10 / 10</b></span></p>
+      </section>
+
+      <section>
+        <h1>Спасибо</h1>
+        <p class="subtitle">Репозиторий · README · <span class="mono">docs/presentation.html</span></p>
+        <p class="small">Открыть слайды: браузер → файл презентации · стрелки / пробел для навигации</p>
+      </section>
+
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: "c/t",
+      transition: "fade",
+      width: 1120,
+      height: 700,
+    });
+  </script>
+</body>
+</html>

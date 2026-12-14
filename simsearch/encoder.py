@@ -10,6 +10,7 @@ import numpy as np
 from . import config
 
 _WS = re.compile(r"\s+")
+_NON_ALNUM = re.compile(r"[\W_]+", re.UNICODE)
 
 
 def preprocess(text: str) -> str:
@@ -19,6 +20,11 @@ def preprocess(text: str) -> str:
     текст к нижнему регистру, а пунктуация несёт смысл ("C#" vs "C").
     """
     return _WS.sub(" ", unicodedata.normalize("NFC", text)).strip()
+
+
+def dedup_key(text: str) -> str:
+    """Ключ дедупликации каталога: casefold + не-буквенно-цифровые → пробел."""
+    return _NON_ALNUM.sub(" ", text.casefold()).strip()
 
 
 @lru_cache(maxsize=1)

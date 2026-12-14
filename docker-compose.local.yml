@@ -1,0 +1,7 @@
+# Использование: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  triton:
+    build:
+      context: docker
+      dockerfile: Dockerfile.local
+    image: simsearch-triton:25.08

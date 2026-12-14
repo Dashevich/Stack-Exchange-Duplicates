@@ -1,4 +1,5 @@
 """Единое место для всех версий и путей, от которых зависит воспроизводимость."""
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,8 +24,19 @@ ARTIFACTS_DIR = ROOT / "artifacts"
 CATALOG_PATH = ARTIFACTS_DIR / "catalog.parquet"  # таблица id -> текст
 INDEX_PATH = ARTIFACTS_DIR / "faiss.index"
 MANIFEST_PATH = ARTIFACTS_DIR / "faiss.manifest.json"
+SELECTION_PATH = ARTIFACTS_DIR / "selection.json"
 EVAL_QUERIES_PATH = DATA_DIR / "eval_queries.jsonl"
 SELF_TEST_PATH = DATA_DIR / "self_test_ids.json"
+# Опциональный архив готовых артефактов (catalog.parquet + faiss.index).
+# Задайте URL через env или сюда после выкладки Release / HF dataset.
+ARTIFACTS_ARCHIVE_URL = os.environ.get(
+    "SIMSEARCH_ARTIFACTS_URL",
+    "",  # пример: "https://github.com/<org>/<repo>/releases/download/v1/artifacts.tar.gz"
+)
 
 TRITON_MODEL_NAME = "neighbors"
 TRITON_URL_DEFAULT = "localhost:8000"
+
+# Пороги для pytest (минимального Hit@5 в задании нет — это защита от регресса).
+HIT_AT_5_FIRST10_MIN = 0.5
+HIT_AT_5_SINGLE_MIN = 0.4

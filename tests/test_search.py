@@ -99,13 +99,32 @@ def test_hit_at_5_new_queries(client):
     for q in queries:  # запросов нет в каталоге в таком виде; ожидаемые ID — есть
         assert q["query"] not in texts
         assert all(i in catalog.index for i in q["expected_ids"])
+        assert q.get("reason"), "у каждого запроса заранее записано объяснение выбора ID"
     results = run_queries(client, queries)
     h10 = hit_at_5(results[:10])
     h_all = hit_at_5(results)
-    print(f"\nHit@5 (первые 10 запросов) = {h10:.2f}; Hit@5 ({len(results)} запросов) = {h_all:.3f}")
+    single = [r for r in results if len(r.expected_ids) == 1]
+    h_single = hit_at_5(single)
+    print(
+        f"\nHit@5 первые 10 = {h10:.2f}; все {len(results)} = {h_all:.3f}; "
+        f"только single-expected ({len(single)}) = {h_single:.3f}"
+    )
     os.makedirs(config.ROOT / "reports", exist_ok=True)
     (config.ROOT / "reports" / "pytest_hit_at_5.json").write_text(
-        json.dumps({"hit@5_first10": h10, "hit@5_all": h_all, "n": len(results)}, indent=2)
+        json.dumps(
+            {
+                "hit@5_first10": h10,
+                "hit@5_all": h_all,
+                "hit@5_single_expected": h_single,
+                "n": len(results),
+                "n_single_expected": len(single),
+            },
+            indent=2,
+        )
     )
     assert len(results) >= 10
-    assert 0.0 <= h_all <= 1.0  # минимального значения нет: метрика фиксируется в отчёте
+    # В задании минимального Hit@5 нет; пороги — защита от регресса качества.
+    assert h10 >= config.HIT_AT_5_FIRST10_MIN, f"Hit@5 first10={h10} < {config.HIT_AT_5_FIRST10_MIN}"
+    assert h_single >= config.HIT_AT_5_SINGLE_MIN, (
+        f"Hit@5 single-expected={h_single} < {config.HIT_AT_5_SINGLE_MIN}"
+    )

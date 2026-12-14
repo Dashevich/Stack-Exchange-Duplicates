@@ -1,0 +1,22 @@
+{
+  "Crash course in classical thermodynamics": "Оба запроса про учебник/курс по классической термодинамике с задачами и решениями — одна и та же информационная потребность.",
+  "How to share Mac audio over Skype with the microphone?": "Та же задача: захватить системный звук Mac вместе с микрофоном и отправить в Skype (дубликат про El Capitan).",
+  "How to calculate polygon area considering slopes?": "Нужна площадь поверхности с учётом рельефа (slopes / DEM / surface area), а не плоская площадь полигона на карте.",
+  "Solving equations of the form $ae^x + bx +c =0$": "Трансцендентное уравнение с экспонентой и линейным членом; ожидаемый вопрос — тот же класс (часто через W-функцию Ламберта).",
+  "Identifying and solving javax.el.PropertyNotFoundException: Target Unreachable": "Одна и та же ошибка JSF/EL «Target Unreachable» / PropertyNotFoundException; в каталоге несколько помеченных дубликатов.",
+  "If $f_k \\to f$ a.e. and the $L^p$ norms converge, then $f_k \\to f$ in $L^p$": "Теорема Шеффе/Рисса: поточечная сходимость + сходимость норм ⇒ сходимость в L^p; разные формулировки одной теоремы.",
+  "How to create a generic array in Java?": "Канонический вопрос про generic-массив в Java; ожидаемые ID — все вопросы каталога, помеченные SE как его дубликаты.",
+  "Trying to send multiple text attachments via mail message": "Отправка нескольких текстовых вложений через mail, когда нет поддержки флага -a — та же утилита и та же проблема.",
+  "How to measure time from adb shell with milliseconds resolution?": "Время с миллисекундной точностью из adb / Android shell — одна и та же операторская задача.",
+  "How do I split a string, breaking at a particular character?": "Канонический вопрос про разбиение строки по разделителю; ожидаемые ID — помеченные дубликаты в каталоге.",
+  "Understanding the coordinate system for ImageTake": "Система координат / ImageTake: ожидаемые вопросы помечены как дубликаты про coordinate system.",
+  "How can I tell if a product has an entry for the standard pricebook?": "Salesforce: есть ли у продукта запись в standard pricebook / Pricebook Entry — та же предметная проверка.",
+  "Truncated Comment Preview": "UI комментариев SE: обрезанный preview / смещённый блок комментариев — связанные дубликаты интерфейса.",
+  "Find a first order sentence satisfied by models with square domain.": "Логика первого порядка: предложение, принуждающее домен быть квадратом числа — та же учебная задача.",
+  "Why PHP script is not workig in a web browser?": "Почему PHP не «работает» в браузере / как выполняется .php — путаница клиента и сервера в одной теме.",
+  "Getting error message when trying to start a virtual machine": "VirtualBox / VM не стартует (часто на Ubuntu) — ожидаемый вопрос помечен как дубликат той же ошибки.",
+  "Why $\\{\\mathbf{0}\\}$ has dimension zero?": "Почему нулевое подпространство имеет размерность 0 — одна и та же линейная алгебра.",
+  "Ways to give users some specific education about question quality and topicality": "Онбординг пользователей SE: как заранее объяснить качество и тематику вопросов — связанные meta-дубликаты.",
+  "What is a NullPointerException, and how do I fix it?": "Канонический NPE в Java; ожидаемые ID — все помеченные дубликаты в каталоге (их очень много).",
+  "How do I prevent and/or handle a StackOverflowException?": "Предотвращение и обработка StackOverflowException — ожидаемый вопрос помечен SE как дубликат."
+}

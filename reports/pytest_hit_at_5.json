@@ -1,5 +1,7 @@
 {
   "hit@5_first10": 0.8,
   "hit@5_all": 0.66,
-  "n": 500
+  "hit@5_single_expected": 0.5876288659793815,
+  "n": 500,
+  "n_single_expected": 291
 }

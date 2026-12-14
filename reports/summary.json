@@ -1,11 +1,11 @@
 {
   "self_test_passed": 12,
   "self_test_total": 12,
+  "hit@5_single_expected": 0.5876288659793815,
+  "n_single_expected": 291,
   "hit@5_first10": 0.8,
   "hit@5_all": 0.66,
   "n_queries": 500,
-  "hit@5_single_expected": 0.5876288659793815,
-  "n_single_expected": 291,
   "rank_histogram": {
     "4": 20,
     "1": 224,

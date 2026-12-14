@@ -49,13 +49,21 @@ def main() -> None:
     h10, h_all = hit_at_5(results[:10]), hit_at_5(results)
     single = [r for r in results if len(r.expected_ids) == 1]
     ranks = Counter(r.rank for r in results)
-    print(f"Проверка 2: Hit@5 первые 10 = {h10:.2f}, все {len(results)} = {h_all:.3f}, "
-          f"с одним ожидаемым ID ({len(single)}) = {hit_at_5(single):.3f}")
+    h_single = hit_at_5(single)
+    print(f"Проверка 2: Hit@5 single-expected ({len(single)}) = {h_single:.3f}, "
+          f"первые 10 = {h10:.2f}, все {len(results)} = {h_all:.3f}")
 
     md.append("## 2. Новые запросы: Hit@5\n")
+    md.append(
+        "Основная (честная) метрика — **Hit@5 на запросах с одним ожидаемым ID**: "
+        "у популярных канонических вопросов в каталоге сотни помеченных дубликатов, "
+        "и Hit@5 по всем 500 получается завышенным.\n"
+    )
+    md.append(
+        f"- Запросы с одним ожидаемым ID ({len(single)} шт.): **Hit@5 = {h_single:.3f}** ← основная"
+    )
     md.append(f"- Первые 10 запросов: **Hit@5 = {h10:.2f}** ({sum(r.hit for r in results[:10])}/10)")
-    md.append(f"- Все {len(results)} отложенных запросов: **Hit@5 = {h_all:.3f}**")
-    md.append(f"- Только запросы с одним ожидаемым ID ({len(single)} шт.): Hit@5 = {hit_at_5(single):.3f}")
+    md.append(f"- Все {len(results)} отложенных запросов: **Hit@5 = {h_all:.3f}** (верхняя оценка)")
     md.append("- Позиция первого верного ответа: " + ", ".join(
         f"{k if k else 'нет в топ-5'}: {ranks[k]}" for k in [1, 2, 3, 4, 5, None]) + "\n")
     md.append("| # | Запрос | Ожидаемые ID | Ответ Triton | Hit |\n|---|---|---|---|---|")
@@ -72,8 +80,8 @@ def main() -> None:
     (out_dir / "eval_report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     (out_dir / "summary.json").write_text(json.dumps(
         {"self_test_passed": ok, "self_test_total": len(load_self_test()),
+         "hit@5_single_expected": h_single, "n_single_expected": len(single),
          "hit@5_first10": h10, "hit@5_all": h_all, "n_queries": len(results),
-         "hit@5_single_expected": hit_at_5(single), "n_single_expected": len(single),
          "rank_histogram": {str(k): v for k, v in ranks.items()}}, indent=2), encoding="utf-8")
     print(f"Отчёт: {out_dir / 'eval_report.md'}")
 

@@ -1,4 +1,5 @@
 .venv/
+.wheels/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -6,3 +7,5 @@ __pycache__/
 artifacts/*
 !artifacts/selection.json
 !artifacts/faiss.manifest.json
+artifacts/simsearch-artifacts.tar.gz
+artifacts/_artifacts_download.tar.gz
