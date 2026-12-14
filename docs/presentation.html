@@ -46,6 +46,30 @@
     .reveal .metric span { font-size: 0.55em; color: var(--muted); }
     .reveal .small { font-size: 0.7em; color: var(--muted); }
     .reveal .left { text-align: left; }
+    .reveal .pipeline {
+      display: flex; flex-direction: column; gap: 0.55em; margin-top: 0.4em; font-size: 0.55em;
+    }
+    .reveal .lane {
+      display: grid; grid-template-columns: 5.2em 1fr; gap: 0.55em; align-items: stretch;
+      text-align: left;
+    }
+    .reveal .lane-label {
+      writing-mode: horizontal-tb; display: flex; align-items: center; justify-content: center;
+      background: var(--ink); color: #fff; border-radius: 8px; font-weight: 700; font-size: 0.95em;
+      padding: 0.35em;
+    }
+    .reveal .lane-label.online { background: var(--accent); }
+    .reveal .flow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.28em;
+      background: #f7faf9; border: 1px solid #d5e6df; border-radius: 10px; padding: 0.45em 0.5em;
+    }
+    .reveal .node {
+      background: #fff; border: 1px solid #c5e0d6; border-radius: 8px;
+      padding: 0.35em 0.45em; line-height: 1.25; max-width: 8.2em;
+    }
+    .reveal .node b { display: block; color: var(--accent); font-size: 0.95em; }
+    .reveal .node.artifact { border-style: dashed; background: var(--soft); }
+    .reveal .chev { color: var(--accent); font-weight: 700; font-size: 1.15em; }
     .reveal section .foot { position: absolute; bottom: 18px; left: 40px; right: 40px;
       font-size: 0.42em; color: var(--muted); text-align: left; }
   </style>
@@ -59,6 +83,7 @@
         <h1>Поиск похожих вопросов<br><span class="accent">Stack Exchange</span></h1>
         <p class="subtitle">Эмбеддинги Hugging Face · FAISS · NVIDIA Triton</p>
         <p class="small">Каталог 100 000 заголовков · exact search на CPU</p>
+        <p style="margin-top:1.2em;font-size:0.85em"><b>Липатова Дарья</b> · <b>Бирюк Алиса</b></p>
       </section>
 
       <section>
@@ -75,15 +100,38 @@
       </section>
 
       <section>
-        <h2>Архитектура сервиса</h2>
-        <div class="arch">
-          <div class="box"><b>Клиент</b><br>текст → all-MiniLM-L6-v2<br><span class="mono">FP32[384]</span></div>
-          <div class="arrow">→</div>
-          <div class="box"><b>Triton</b><br>Python backend<br>модель <span class="mono">neighbors</span></div>
-          <div class="arrow">→</div>
-          <div class="box"><b>FAISS</b><br>IndexFlatIP<br>100 000 × 384</div>
+        <h2>Схема пайплайна</h2>
+        <div class="pipeline">
+          <div class="lane">
+            <div class="lane-label">Offline</div>
+            <div class="flow">
+              <div class="node"><b>HF dataset</b>title-title-pair<br>@ 1c9657ae</div>
+              <span class="chev">→</span>
+              <div class="node"><b>prepare_data</b>дедуп · 100k ID<br>+ eval pairs</div>
+              <span class="chev">→</span>
+              <div class="node"><b>encode</b>MiniLM-L6-v2<br>L2 · FP32[384]</div>
+              <span class="chev">→</span>
+              <div class="node artifact"><b>faiss.index</b>IndexFlatIP<br>100k × 384</div>
+              <span class="chev">+</span>
+              <div class="node artifact"><b>catalog.parquet</b>id → текст</div>
+            </div>
+          </div>
+          <div class="lane">
+            <div class="lane-label online">Online</div>
+            <div class="flow">
+              <div class="node"><b>запрос</b>заголовок<br>не из индекса</div>
+              <span class="chev">→</span>
+              <div class="node"><b>клиент</b>тот же encode<br>EMBEDDING</div>
+              <span class="chev">→</span>
+              <div class="node"><b>Triton</b>neighbors<br>Python backend</div>
+              <span class="chev">→</span>
+              <div class="node"><b>FAISS</b>top-5 IP<br>в памяти</div>
+              <span class="chev">→</span>
+              <div class="node artifact"><b>NEIGHBOR_IDS</b>INT64[5]<br>→ тексты</div>
+            </div>
+          </div>
         </div>
-        <p class="small" style="margin-top:1em">Эмбеддинг считается на клиенте. Сервер хранит только индекс и возвращает <span class="mono">NEIGHBOR_IDS INT64[5]</span>.</p>
+        <p class="small" style="margin-top:0.7em">Сервер не считает эмбеддинги: при старте только читает индекс, клиент шлёт вектор.</p>
       </section>
 
       <section>
@@ -162,22 +210,48 @@
       </section>
 
       <section>
-        <h2>Итог по критериям</h2>
-        <table>
-          <tr><th>Критерий</th><th>1 балл</th><th>+1 балл</th></tr>
-          <tr><td>Данные и эмбеддинги</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Индекс FAISS</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Сервис Triton</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Проверки поиска</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Воспроизводимость</td><td>✓</td><td>✓</td></tr>
-        </table>
-        <p class="subtitle">Цель: <span class="accent"><b>10 / 10</b></span></p>
+        <h2>Поток данных в runtime</h2>
+        <svg viewBox="0 0 980 420" width="100%" style="max-height:460px" aria-label="Схема runtime">
+          <defs>
+            <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#0f6e56"/>
+            </marker>
+          </defs>
+          <rect x="20" y="40" width="220" height="120" rx="14" fill="#e8f3ef" stroke="#0f6e56" stroke-width="2"/>
+          <text x="130" y="85" text-anchor="middle" font-size="22" font-weight="700" fill="#0f6e56">Клиент</text>
+          <text x="130" y="115" text-anchor="middle" font-size="15" fill="#1a2332">MiniLM → embedding</text>
+          <text x="130" y="140" text-anchor="middle" font-size="14" fill="#5a6577">HTTP POST /v2/models</text>
+
+          <line x1="240" y1="100" x2="320" y2="100" stroke="#0f6e56" stroke-width="3" marker-end="url(#arr)"/>
+          <text x="280" y="85" text-anchor="middle" font-size="13" fill="#5a6577">FP32[384]</text>
+
+          <rect x="330" y="20" width="360" height="280" rx="16" fill="#f7faf9" stroke="#1a2332" stroke-width="2"/>
+          <text x="510" y="55" text-anchor="middle" font-size="20" font-weight="700" fill="#1a2332">Triton Inference Server</text>
+          <rect x="370" y="80" width="280" height="90" rx="12" fill="#fff" stroke="#0f6e56" stroke-width="2"/>
+          <text x="510" y="115" text-anchor="middle" font-size="18" font-weight="700" fill="#0f6e56">neighbors (Python)</text>
+          <text x="510" y="145" text-anchor="middle" font-size="14" fill="#5a6577">initialize() → load FAISS</text>
+          <rect x="370" y="190" width="280" height="80" rx="12" fill="#e8f3ef" stroke="#0f6e56" stroke-dasharray="6 4"/>
+          <text x="510" y="225" text-anchor="middle" font-size="17" font-weight="700" fill="#0f6e56">faiss.index</text>
+          <text x="510" y="250" text-anchor="middle" font-size="14" fill="#5a6577">IndexFlatIP · 100 000</text>
+
+          <line x1="690" y1="125" x2="760" y2="125" stroke="#0f6e56" stroke-width="3" marker-end="url(#arr)"/>
+          <text x="725" y="110" text-anchor="middle" font-size="13" fill="#5a6577">INT64[5]</text>
+
+          <rect x="770" y="40" width="190" height="120" rx="14" fill="#e8f3ef" stroke="#0f6e56" stroke-width="2"/>
+          <text x="865" y="85" text-anchor="middle" font-size="20" font-weight="700" fill="#0f6e56">Ответ</text>
+          <text x="865" y="115" text-anchor="middle" font-size="14" fill="#1a2332">5 neighbor IDs</text>
+          <text x="865" y="140" text-anchor="middle" font-size="14" fill="#5a6577">→ catalog texts</text>
+
+          <rect x="330" y="330" width="360" height="70" rx="12" fill="#fff" stroke="#d5e6df"/>
+          <text x="510" y="360" text-anchor="middle" font-size="15" fill="#5a6577">wrong dim → HTTP 400 · следующий запрос OK</text>
+          <text x="510" y="385" text-anchor="middle" font-size="15" fill="#5a6577">эмбеддинги на сервере не пересчитываются</text>
+        </svg>
       </section>
 
       <section>
         <h1>Спасибо</h1>
-        <p class="subtitle">Репозиторий · README · <span class="mono">docs/presentation.html</span></p>
-        <p class="small">Открыть слайды: браузер → файл презентации · стрелки / пробел для навигации</p>
+        <p class="subtitle"><b>Липатова Дарья</b> · <b>Бирюк Алиса</b></p>
+        <p class="small">Репозиторий · README · <span class="mono">docs/presentation.html</span></p>
       </section>
 
     </div>

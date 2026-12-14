@@ -11,6 +11,8 @@ theme: default
 
 Каталог 100 000 заголовков · exact search на CPU
 
+**Липатова Дарья · Бирюк Алиса**
+
 ---
 
 ## Задача
@@ -24,16 +26,24 @@ theme: default
 
 ---
 
-## Архитектура
+## Схема пайплайна
+
+**Offline**
 
 ```
-текст → клиент: all-MiniLM-L6-v2 → EMBEDDING FP32[384]
-        → Triton (Python backend, модель neighbors)
-        → FAISS IndexFlatIP (100 000)
-        → NEIGHBOR_IDS INT64[5] → catalog.parquet
+HF dataset → prepare_data (100k ID)
+          → encode MiniLM L2
+          → faiss.index + catalog.parquet
 ```
 
-Эмбеддинг на клиенте; сервер только ищет по готовому индексу.
+**Online**
+
+```
+запрос → клиент encode → Triton neighbors
+      → FAISS top-5 → NEIGHBOR_IDS → тексты
+```
+
+Сервер не считает эмбеддинги — только ищет по готовому индексу.
 
 ---
 
@@ -74,10 +84,24 @@ theme: default
 
 ---
 
-## Воспроизводимость и итог
+## Runtime
+
+```
+Клиент ──FP32[384]──► Triton (neighbors)
+                         │
+                         ▼
+                      FAISS index
+                         │
+                         ▼
+Клиент ◄──INT64[5]── NEIGHBOR_IDS → catalog
+```
+
+wrong dim → HTTP 400, следующий запрос OK
+
+---
+
+## Воспроизводимость
 
 - Pinned версии датасета / модели / Triton / зависимостей
 - `make all`, bash + PowerShell, offline + Triton tests
 - **pytest: 25 passed** на полном каталоге
-
-**Критерии курса: 10 / 10**
