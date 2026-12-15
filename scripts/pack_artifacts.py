@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import tarfile
 from pathlib import Path
 
@@ -17,6 +18,14 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from simsearch import config  # noqa: E402
+
+
+def _sha256(path: Path) -> str:
+    d = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            d.update(chunk)
+    return d.hexdigest()
 
 
 def main() -> int:
@@ -39,7 +48,8 @@ def main() -> int:
             tar.add(path, arcname=path.name)
     size_mib = args.out.stat().st_size / (1024 * 1024)
     print(f"Архив: {args.out} ({size_mib:.1f} MiB)")
-    print("Контрольные суммы — в artifacts/faiss.manifest.json")
+    print("Эталонные контрольные суммы — в artifacts/expected_checksums.json")
+    print(f"sha256 архива (укажите рядом со ссылкой на Release): {_sha256(args.out)}")
     return 0
 
 

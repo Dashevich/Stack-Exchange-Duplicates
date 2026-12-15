@@ -7,5 +7,6 @@ __pycache__/
 artifacts/*
 !artifacts/selection.json
 !artifacts/faiss.manifest.json
+!artifacts/expected_checksums.json
 artifacts/simsearch-artifacts.tar.gz
 artifacts/_artifacts_download.tar.gz

@@ -46,11 +46,12 @@
 | `data/eval_queries.jsonl` | 500 запросов с заранее записанными ожидаемыми ID и `reason` |
 | `data/eval_reason_overrides.json` | индивидуальные пояснения к ожидаемым ID (первые 20 запросов) |
 | `data/self_test_ids.json` | 12 объектов для проверки 1 и статистика дублей |
-| `artifacts/selection.json`, `artifacts/faiss.manifest.json` | параметры отбора, размеры, sha256 артефактов |
+| `artifacts/expected_checksums.json` | **эталонные** sha256 каталога и индекса; сборка его не перезаписывает |
+| `artifacts/selection.json`, `artifacts/faiss.manifest.json` | описание последнего отбора и последней сборки (пишут `prepare_data.py` / `build_index.py`) |
 
 Большие артефакты (`artifacts/catalog.parquet` 8 МБ, `artifacts/faiss.index` 147 МиБ) в git не
-лежат: их можно **собрать** (~3 мин на CPU) или **скачать** готовый tar.gz (см. ниже). Контрольные
-суммы — в `artifacts/faiss.manifest.json` и `artifacts/selection.json`.
+лежат: их можно **собрать** (~10 мин на CPU) или **скачать** готовый tar.gz (см. ниже). Эталонные
+контрольные суммы — в `artifacts/expected_checksums.json`.
 
 ## Данные
 
@@ -66,10 +67,11 @@
      откладываются для проверки 2: `title2` — запрос (**в каталог не попадает**), `title1` — обязательно в каталоге;
   4. остальные ключи (кроме запросов) сортируются по `sha256(ключ)`, каталог дополняется до 100 000;
   5. **ID = позиция в каталоге, отсортированном по `sha256(ключ)`**: 0…99 999.
-* Повторный запуск даёт тот же каталог. Две разные контрольные суммы (не путать):
-  * `selection.json.catalog_content_sha256` (= `catalog_sha256`) — digest строк `id\ttext`:
-    `a0425b70…64053`;
-  * `faiss.manifest.json.catalog_sha256` — sha256 файла `catalog.parquet`.
+* Повторный запуск даёт тот же каталог. Две разные контрольные суммы (не путать), обе в
+  `artifacts/expected_checksums.json`:
+  * `catalog_content_sha256` — digest строк `id\ttext`: `a0425b70…64053`
+    (то же значение пишет `prepare_data.py` в `selection.json`);
+  * `catalog_file_sha256` — sha256 файла `catalog.parquet`: `4a36c12d…53e7`.
 
 ## Модель, предобработка, мера близости
 
@@ -153,12 +155,17 @@ python scripts/pack_artifacts.py   # → artifacts/simsearch-artifacts.tar.gz (~
 python scripts/download_artifacts.py
 ```
 
-`verify_artifacts.py` сверяет sha256 файлов с `faiss.manifest.json` и content-digest каталога
-с `selection.json`. **Content-digest каталога** (`selection.json`) должен совпадать всегда.
-**File-sha256 индекса** может отличаться на другой CPU/OS при тех же соседях (эмбеддинги
-FP32): после пересборки обновите `faiss.manifest.json` или используйте
+`verify_artifacts.py` сверяет файлы с **эталоном** `artifacts/expected_checksums.json`: sha256
+`catalog.parquet` и `faiss.index` и content-digest каталога. Эталон не пишет ни
+`prepare_data.py`, ни `build_index.py` (они обновляют только `selection.json` и
+`faiss.manifest.json` — описание последней сборки), поэтому `make all` (`data index verify`)
+действительно ловит расхождение пересобранных артефактов с зафиксированными. Дополнительно
+проверяется, что манифест и `selection.json` описывают именно файлы на диске.
+**Content-digest каталога** должен совпадать всегда. **File-sha256 индекса** может отличаться
+на другой CPU/OS при тех же соседях (эмбеддинги FP32): тогда используйте
 `python scripts/verify_artifacts.py --allow-index-mismatch` и обязательно прогоните
-`test_triton_matches_local_faiss` / проверку 1.
+`test_triton_matches_local_faiss` / проверку 1. Эталон меняется только осознанно:
+`python scripts/verify_artifacts.py --update-expected`.
 
 `data/self_test_ids.json` закоммичен; пересобрать: `python scripts/select_self_test.py`.
 
@@ -170,7 +177,7 @@ FP32): после пересборки обновите `faiss.manifest.json` и
 | Компонент | Версия |
 |---|---|
 | Triton | образ `nvcr.io/nvidia/tritonserver:26.11-py3` (Triton 2.75.0, Python 3.12.3 внутри) + `faiss-cpu==1.16.1`, `numpy==2.5.5` |
-| Клиент / сборка | Python 3.12.16, torch 2.15.0+cpu, sentence-transformers 6.3.0, transformers 5.27.0, faiss-cpu 1.16.1, numpy 2.5.5, pandas 3.1.2, tritonclient 2.75.0 |
+| Клиент / сборка | Python 3.12.7, torch 2.15.0+cpu, sentence-transformers 6.3.0, transformers 5.27.0, faiss-cpu 1.16.1, numpy 2.5.5, pandas 3.1.2, tritonclient 2.75.0 |
 | Модель | all-MiniLM-L6-v2 @ `1110a243` |
 | Датасет | stackexchange-duplicates @ `1c9657ae` |
 
@@ -179,8 +186,8 @@ FP32): после пересборки обновите `faiss.manifest.json` и
 | Что | Значение |
 |---|---|
 | Прототип 1 000 объектов | кодирование 1,6 с, индекс 1,5 МиБ |
-| Полный каталог 100 000 | кодирование 135 с (≈740 текстов/с), индекс 147,2 МиБ (100 000 × 384 × 4 Б + ID) |
-| Пик ОЗУ сборки индекса | 1 066 МиБ (`build_peak_rss_mib` в `artifacts/faiss.manifest.json`) |
+| Полный каталог 100 000 | кодирование 614 с (≈160 текстов/с, `build_seconds` в манифесте), индекс 147,2 МиБ (154 400 090 Б = 100 000 × 384 × 4 Б + ID) |
+| Пик ОЗУ сборки индекса | 1 204 МиБ (`build_peak_rss_mib` в `artifacts/faiss.manifest.json`) |
 | ОЗУ контейнера Triton с индексом | 186–212 МиБ (`docker stats`), загрузка индекса 0,5–0,9 с |
 | Диск | образ Triton ≈ 27 ГБ, venv ≈ 1,1 ГБ, кэш HF (модель 88 МБ + датасет 24 МБ), артефакты ≈ 160 МБ |
 
@@ -192,8 +199,8 @@ FP32): после пересборки обновите `faiss.manifest.json` и
 
 Репозиторий склонирован в пустую папку, создан новый venv (`uv venv -p 3.12 --seed`,
 `pip install -r requirements.txt`), затем выполнены команды шагов 2–5 без правок путей:
-content-digest каталога и **sha256 индекса совпали побайтно** с закоммиченными
-(`c9553c98…cfafef07`), Triton загрузил индекс (`ntotal=100000`), полный `pytest` прошёл
+content-digest каталога (`a0425b70…64053`) и **sha256 индекса совпали побайтно** с эталоном
+`artifacts/expected_checksums.json` (`304dbaaa…4b5a`), Triton загрузил индекс (`ntotal=100000`), полный `pytest` прошёл
 (офлайн-тесты + проверки против Triton).
 
 ## Сервис Triton

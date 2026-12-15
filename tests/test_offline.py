@@ -72,17 +72,30 @@ def test_selection_and_manifest_present():
     assert len(man["catalog_sha256"]) == 64
 
 
+def test_expected_checksums_reference():
+    """Эталон хранится отдельно от файлов, которые перезаписывает сборка.
+
+    На закоммиченном состоянии описания сборки (manifest/selection) должны с ним совпадать;
+    если сборка изменила их, а эталон нет — это видно в git diff и в verify_artifacts.py.
+    """
+    exp = json.loads(config.EXPECTED_CHECKSUMS_PATH.read_text(encoding="utf-8"))
+    for key in ("catalog_file_sha256", "catalog_content_sha256", "index_sha256"):
+        assert len(exp[key]) == 64, key
+    assert exp["n_vectors"] == config.CATALOG_SIZE
+    assert exp["dim"] == config.EMBEDDING_DIM
+    assert config.EXPECTED_CHECKSUMS_PATH not in (config.MANIFEST_PATH, config.SELECTION_PATH)
+
+
 @pytest.mark.skipif(not config.CATALOG_PATH.exists(), reason="catalog.parquet ещё не собран")
-def test_catalog_matches_selection_content_digest():
+def test_catalog_matches_expected_content_digest():
     import pandas as pd
 
     cat = pd.read_parquet(config.CATALOG_PATH)
     assert len(cat) == config.CATALOG_SIZE
     payload = "\n".join(f"{int(i)}\t{t}" for i, t in zip(cat["id"], cat["text"]))
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-    sel = json.loads(config.SELECTION_PATH.read_text(encoding="utf-8"))
-    expected = sel.get("catalog_content_sha256", sel["catalog_sha256"])
-    assert digest == expected
+    exp = json.loads(config.EXPECTED_CHECKSUMS_PATH.read_text(encoding="utf-8"))
+    assert digest == exp["catalog_content_sha256"]
 
 
 @pytest.mark.skipif(not config.INDEX_PATH.exists(), reason="faiss.index ещё не собран")

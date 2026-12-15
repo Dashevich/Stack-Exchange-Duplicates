@@ -1,0 +1,11 @@
+{
+  "_comment": "Эталонные контрольные суммы. Скрипты сборки этот файл НЕ пишут; обновляется только вручную или явно: python scripts/verify_artifacts.py --update-expected",
+  "catalog_file": "catalog.parquet",
+  "catalog_file_sha256": "4a36c12df06442eb52b4ca6ab54e36fd58e3fa191c5d45567e7b0cb89ee753e7",
+  "catalog_content_sha256": "a0425b7093cc63a29440e9a862145a65f0684d4f60d50e21fe49e2db25764053",
+  "index_file": "faiss.index",
+  "index_sha256": "304dbaaad004975522bd88a8c23f9e36bb2a09094fb92ed21db661648f044b5a",
+  "index_bytes": 154400090,
+  "n_vectors": 100000,
+  "dim": 384
+}

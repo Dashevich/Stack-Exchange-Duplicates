@@ -23,8 +23,10 @@ DATA_DIR = ROOT / "data"
 ARTIFACTS_DIR = ROOT / "artifacts"
 CATALOG_PATH = ARTIFACTS_DIR / "catalog.parquet"  # таблица id -> текст
 INDEX_PATH = ARTIFACTS_DIR / "faiss.index"
-MANIFEST_PATH = ARTIFACTS_DIR / "faiss.manifest.json"
-SELECTION_PATH = ARTIFACTS_DIR / "selection.json"
+MANIFEST_PATH = ARTIFACTS_DIR / "faiss.manifest.json"  # описание последней сборки (пишет build_index.py)
+SELECTION_PATH = ARTIFACTS_DIR / "selection.json"  # описание последнего отбора (пишет prepare_data.py)
+# Эталонные контрольные суммы: скрипты сборки их не перезаписывают, сверяет verify_artifacts.py
+EXPECTED_CHECKSUMS_PATH = ARTIFACTS_DIR / "expected_checksums.json"
 EVAL_QUERIES_PATH = DATA_DIR / "eval_queries.jsonl"
 SELF_TEST_PATH = DATA_DIR / "self_test_ids.json"
 # Опциональный архив готовых артефактов (catalog.parquet + faiss.index).
