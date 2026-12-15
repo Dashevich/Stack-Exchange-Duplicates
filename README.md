@@ -14,10 +14,16 @@
              catalog.parquet ◄── NEIGHBOR_IDS INT64[5] ◄─────────────┘
 ```
 
-## Презентация
+## Презентация и доклад
 
-Слайды защиты: [`docs/presentation.html`](docs/presentation.html) (открыть в браузере)
-и Marp-исходник [`docs/presentation.md`](docs/presentation.md).
+| Файл | Содержание |
+|---|---|
+| [`docs/presentation.html`](docs/presentation.html) | слайды (открыть в браузере) |
+| [`docs/presentation.md`](docs/presentation.md) | Marp-исходник слайдов |
+| [`docs/doklad.md`](docs/doklad.md) | текст устного доклада (~4–5 мин) |
+| [`docs/description.md`](docs/description.md) | краткое описание проекта |
+
+**Авторы:** Липатова Дарья, Бирюк Алиса.
 
 ## Состав репозитория
 
